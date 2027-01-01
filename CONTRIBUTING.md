@@ -1,64 +1,52 @@
 # Contributing
 
-## Development setup
+Use only placeholder values, in code, issues, tests, and screenshots: no real addresses, vaults, or names. Never add employer material. Report security problems privately, as described in the [security policy](SECURITY.md).
+
+## Before you start
+
+- Ask questions in [Discussions](../../discussions).
+- A small fix, such as a typo or an obvious bug, can go straight to a pull request.
+- For a substantial change, such as another way to deploy or a new service, open an issue and agree on the approach first.
+- If someone else opened the issue, comment on it before you start, so that two people do not do the same work.
+
+## How work moves
+
+1. Open an [issue](../../issues) with the bug or feature template. Say how you will know it works.
+2. A maintainer labels it and adds it to the project board.
+3. Create a short-lived branch from the current `main`, named with the issue number and a short name, such as `12-scale-the-backend`.
+4. Open a draft [pull request](../../pulls) and fill in the template.
+5. When [CI](../../actions) passes and you have reviewed your own diff, mark it ready for review.
+6. A maintainer reviews it and merges it, and the branch is deleted. See [How I run this repository](docs/how-i-work.md).
+7. Changes reach users in a [release](../../releases). See [Releasing](docs/releasing.md).
+
+## Link a pull request to its issue
+
+- Use `Closes`, `Fixes`, or `Resolves` in the description, followed by the issue number: `Closes #2`.
+- Repeat the keyword for each issue: `Closes #2, closes #3`.
+- For partial work, write `Refs #2`, which links without closing.
+
+## Set up
+
+You need [uv](https://docs.astral.sh/uv/) and Docker. To run the same checks as CI:
 
 ```bash
-git clone https://github.com/<YOUR_ORG>/<YOUR_GITOPS_REPO>
-cd <YOUR_GITOPS_REPO>
-
-# 1. Fill in real values
-# Edit config.yaml and replace all CHANGE_ME_* values
-
-# 1.5. Verify python3 + pyyaml are available
-python3 --version
-python3 -c 'import yaml; print("pyyaml ok")'
-
-# 2. Generate values files
-bash scripts/apply-config.sh
-
-# 3. Run the test suite
-bash tests/run_all.sh
+uv run scripts/check.py                      # the chart and every environment
+uv run demo.py --check --revision <branch>   # a real cluster, from your pushed branch
 ```
 
-**Requirements:**
-- `bash` 4+
-- `envsubst` — `brew install gettext` (Mac), `apt install gettext` (Linux), `winget install GNU.gettext` (Windows)
-- `python3` + `pyyaml` — required for `tests/test_charts.sh` YAML validity check (`apt install python3-yaml` or `pip install pyyaml`)
-- `helm` v3 (optional — required for Helm rendering suites)
-- `shellcheck` (optional — required for static analysis suite)
+## What a good change includes
 
-## Contribution workflow
+- One self-contained change, small enough to review in one sitting.
+- Settings that differ in `environments/`, and everything else in the chart.
+- Updated docs, and a [decision record](docs/decisions/README.md) if you change how the project is designed.
+- A line under `Unreleased` in [CHANGELOG.md](CHANGELOG.md), if someone using the project would notice.
+- A short commit message that starts with a verb, such as `Scale the backend`.
 
-1. **Fork** the repository and create a feature branch from `main`.
-2. Make your changes, keeping each commit focused on a single concern.
-3. Run `bash tests/run_all.sh` and ensure 0 failures.
-4. If you modified any `.tpl` files, run `bash scripts/apply-config.sh` and commit the generated files alongside the templates.
-5. Open a pull request against `main` using the PR template.
+## Labels
 
-## Commit message convention
-
-```
-<type>: <short imperative subject>
-
-[optional body]
-```
-
-Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `security`
-
-Examples:
-```
-feat: add NetworkPolicy template to backend chart
-fix: strip inline comments from keyvault values
-docs: add ingress label discovery to runbook
-security: sha-pin all workflow action references
-```
-
-## Generated files
-
-Files ending in `.yaml` that live next to a `.yaml.tpl` are **generated** — never edit them directly. Modify the `.tpl` and re-run `scripts/apply-config.sh`. Commit both the template change and the regenerated output in the same PR.
-
-Generated files:
-- `deployments/values/**/*.yaml`
-- `deployments/appset/values.yaml`
-- `.github/workflows/ci-cd-*.yaml`
-
+| Label | Used for |
+|---|---|
+| `bug` | Something does not work as documented |
+| `enhancement` | A new feature or an improvement |
+| `security` | Safety, privacy, or access control |
+| `documentation` | Docs only |

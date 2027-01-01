@@ -50,6 +50,8 @@ def wait(what: str, ready, minutes: int = 10) -> None:
     print(f"  {what}", end="", flush=True)
     start = time.monotonic()
     while not ready():
+        if run("docker", "inspect", CLUSTER, "--format", "{{.State.Running}}") != "true":
+            sys.exit(f" FAILED\nThe cluster stopped. See: docker logs {CLUSTER}")
         if time.monotonic() - start > minutes * 60:
             print(" FAILED")
             print(kubectl("get", "applications,pods", "-A", fail=False))
@@ -181,7 +183,7 @@ def main() -> None:
     if args.check:
         check()
     print(f"\nReady: {URL}")
-    print(f"Sign in as {ANALYST['email']} with {ANALYST['password']} (works on this computer only)")
+    print("Sign in as analyst@example.com with Analyst1234! (works on this computer only)")
     print(f"See what runs:  docker exec {CLUSTER} kubectl get applications,pods -A")
 
 

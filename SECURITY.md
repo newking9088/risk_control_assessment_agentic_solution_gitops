@@ -1,41 +1,23 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Report a vulnerability
 
-This repository contains GitOps configuration only. There is no versioned software release — the `main` branch is always the supported version.
+Do not open a public issue. Contact the repository owner privately. If the **Security** tab offers **Report a vulnerability**, use that.
 
-| Branch | Supported |
-|--------|-----------|
-| `main` | Yes       |
-| other  | No        |
+Include the commit, the steps to reproduce the problem, and what an attacker could do with it.
 
-## Scope
+This project is maintained on a best-effort basis, with no promised response time.
 
-This repository contains:
-- Kubernetes manifests and Helm chart templates
-- CI/CD workflow templates
-- Deployment configuration (non-secret)
+## Checks
 
-It does **not** contain runtime secrets. All secrets (database URLs, API keys, auth secrets) are stored in Azure Key Vault and resolved at deploy time by the AKV-to-Kubernetes operator. Do not commit secrets to this repository.
+| Check | When it runs | Blocks a merge |
+|---|---|---|
+| Configuration scan, high and critical | Every change | Yes |
+| No demo passwords outside the demo | Every change | Yes |
+| Committed secrets | Every change, and the whole history weekly | Yes |
 
-## Reporting a Vulnerability
+The passwords in `chart/templates/demo.yaml` protect nothing outside the demo cluster, which listens only on your computer. Real secrets never belong in this repository.
 
-> **Maintainers:** enable private vulnerability reporting under
-> Settings → Code security → Private vulnerability reporting before
-> publishing this template.
+## Supported versions
 
-Please **do not open a public GitHub issue** for security vulnerabilities.
-
-Use GitHub's private vulnerability reporting:
-
-1. Go to the **Security** tab of this repository.
-2. Click **"Report a vulnerability"**.
-3. Provide a description, steps to reproduce, and impact assessment.
-
-**Response SLA:** We will acknowledge your report within **5 business days** and provide a remediation timeline within **10 business days**.
-
-## Out of Scope
-
-- Runtime secrets in Azure Key Vault (report to your cloud security team)
-- Kubernetes cluster misconfigurations outside this repo
-- Vulnerabilities in upstream tools (ArgoCD, Helm, AKV-to-Kubernetes) — report to their respective projects
+Only the current `main` receives fixes.
