@@ -118,6 +118,16 @@ spec:
     spec:
       restartPolicy: Never
       {{- include "pod.security" dict | nindent 6 }}
+      initContainers:
+        # The network rules need a moment to let a new pod in. Without this wait the job fails,
+        # and the pauses between its retries add up to five minutes.
+        - name: wait
+          image: alpine/git:v2.56.1
+          command: [sh, -c, "for i in $(seq 60); do nc -z -w 2 db 5432 && exit 0; sleep 1; done; exit 1"]
+          {{- include "container.security" . | nindent 10 }}
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
       containers:
         - name: accounts
           image: {{ .Values.registry }}-auth-service:{{ .Values.version }}
