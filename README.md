@@ -23,6 +23,7 @@ It takes about 5 minutes the first time, and longer if the computer is short of 
 |---|---|
 | `uv run demo.py --check` | Also tests the result. CI runs this |
 | `uv run demo.py --revision <branch>` | Deploys another branch or commit |
+| `uv run demo.py --build <branch>` | Builds the images from a branch of the application, to try it before a release |
 | `uv run demo.py --stop` | Deletes the cluster |
 
 To see Argo CD at work, change something by hand. It puts it back within seconds:
@@ -59,6 +60,8 @@ Change `version` in one file of `environments/`, and merge the pull request. Tha
 - Updating the database is not automatic. Run the application's SQL files before you deploy a version that needs them.
 - The backend runs as one pod, because uploaded files are in one volume. A new version stops it for a few seconds.
 - The demo keeps its data in the cluster. `--stop` deletes it.
+
+The [project board](https://github.com/users/newking9088/projects/8) shows what comes next.
 
 ## More
 

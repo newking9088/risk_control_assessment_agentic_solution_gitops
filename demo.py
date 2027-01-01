@@ -7,6 +7,7 @@
     uv run demo.py                    start, and wait until the platform answers
     uv run demo.py --check            the same, then test it, and fail if something is wrong
     uv run demo.py --revision BRANCH  deploy another branch or commit of this repository
+    uv run demo.py --build BRANCH     try a version of the application before its release
     uv run demo.py --set KEY=VALUE    change a setting of the chart, such as version=0.1.0
     uv run demo.py --stop             delete the cluster
 
@@ -88,6 +89,21 @@ def install_argo_cd() -> None:
         lambda: "false" not in (got := kubectl("get", "pods", "-n", "argocd", "-o", ready, fail=False))
         and got.count("true") >= 4,
     )
+
+
+def build(ref: str) -> list[str]:
+    """Build the images from a branch of the application, and give them to the cluster."""
+    values = (ROOT / "chart/values.yaml").read_text(encoding="utf-8")
+    source = re.search(r"repository: (\S+)", values)[1]
+    registry = re.search(r"^registry: (\S+)", values, re.MULTILINE)[1]
+    for service in ("backend", "frontend", "auth-service"):
+        print(f"  Building {service}", flush=True)
+        image = f"{registry}-{service}:unreleased"
+        run("docker", "build", "--quiet", "--tag", image, f"{source}#{ref}:{service}")
+        with subprocess.Popen(["docker", "save", image], stdout=subprocess.PIPE) as saved:
+            load = ["docker", "exec", "-i", CLUSTER, "ctr", "-n", "k8s.io", "images", "import", "-"]
+            subprocess.run(load, stdin=saved.stdout, check=True, capture_output=True)
+    return ["version=unreleased", f"demo.ref={ref}"]
 
 
 def deploy(revision: str, settings: list[str]) -> None:
@@ -175,6 +191,7 @@ def main() -> None:
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--stop", action="store_true")
     parser.add_argument("--revision", default="main")
+    parser.add_argument("--build", metavar="BRANCH")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
     args = parser.parse_args()
     if not shutil.which("docker"):
@@ -184,7 +201,8 @@ def main() -> None:
         return
     start_cluster()
     install_argo_cd()
-    deploy(args.revision, args.set)
+    built = build(args.build) if args.build else []
+    deploy(args.revision, built + args.set)
     if args.check:
         check()
     print(f"\nReady: {URL}")
