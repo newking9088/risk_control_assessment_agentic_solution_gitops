@@ -1,5 +1,0 @@
-# Replace @your-org/platform-team with your GitHub team or username.
-* @your-org/platform-team
-deployments/appset/templates/project.yaml @your-org/platform-team
-.github/workflows/* @your-org/platform-team
-scripts/apply-config.sh @your-org/platform-team

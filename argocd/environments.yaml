@@ -1,0 +1,34 @@
+# One Argo CD application for each environment. A merged change to an environment's file deploys it.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: risk-platform
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - list:
+        elements:
+          - environment: dev
+          - environment: qa
+          - environment: stage
+          - environment: prod
+  template:
+    metadata:
+      name: "risk-{{ .environment }}"
+    spec:
+      project: risk-platform
+      source:
+        repoURL: https://github.com/newking9088/risk_control_assessment_agentic_solution_gitops.git
+        targetRevision: main
+        path: chart
+        helm:
+          valueFiles:
+            - "../environments/{{ .environment }}.yaml"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "risk-{{ .environment }}"
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        syncOptions: [CreateNamespace=true]

@@ -1,0 +1,76 @@
+{{- $host := (urlParse .Values.url).hostname }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  labels: {{- include "labels" (dict "name" "frontend" "root" .) | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas.frontend }}
+  selector:
+    matchLabels: {{- include "labels" (dict "name" "frontend" "root" .) | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "labels" (dict "name" "frontend" "root" .) | nindent 8 }}
+    spec:
+      {{- include "pod.security" (dict "lowPort" true) | nindent 6 }}
+      containers:
+        - name: frontend
+          image: {{ .Values.registry }}-frontend:{{ .Values.version }}
+          {{- include "container.security" . | nindent 10 }}
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet: { path: /, port: 80 }
+          livenessProbe:
+            httpGet: { path: /, port: 80 }
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          volumeMounts:
+            - { name: writable, mountPath: /var/cache/nginx, subPath: cache }
+            - { name: writable, mountPath: /run, subPath: run }
+            - { name: writable, mountPath: /tmp, subPath: tmp }
+      volumes:
+        - name: writable
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  labels: {{- include "labels" (dict "name" "frontend" "root" .) | nindent 4 }}
+spec:
+  selector: {{- include "labels" (dict "name" "frontend" "root" .) | nindent 4 }}
+  ports:
+    - port: 80
+---
+# The web server passes /api on to the other two services, so only it has an address.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: frontend
+  labels: {{- include "labels" (dict "name" "frontend" "root" .) | nindent 4 }}
+  {{- if eq .Values.ingress.className "nginx" }}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 51m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- with .Values.ingress.tlsSecret }}
+  tls:
+    - hosts: [{{ $host }}]
+      secretName: {{ . }}
+  {{- end }}
+  rules:
+    - host: {{ $host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

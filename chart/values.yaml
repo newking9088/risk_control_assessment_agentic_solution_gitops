@@ -1,0 +1,46 @@
+# Defaults for every environment. The files in environments/ hold only the differences.
+
+# The application release to run. Changing it in an environment's file deploys it.
+version: 0.1.0
+# Public images, so no pull secret is needed.
+registry: ghcr.io/newking9088/rca
+
+# The address that people open.
+url: http://localhost
+ingress:
+  className: nginx
+  tlsSecret: ""
+
+replicas:
+  frontend: 1
+  auth: 1
+
+# Uploaded files go to one volume, so the backend runs as one pod.
+files:
+  size: 10Gi
+  storageClass: ""
+
+model:
+  url: https://api.openai.com/v1
+  name: gpt-4o
+industry: general
+logLevel: INFO
+
+# The Kubernetes secret with DATABASE_URL, REDIS_URL, BETTER_AUTH_SECRET, and OPENAI_API_KEY.
+secretName: platform
+# Fills that secret from a vault, through the External Secrets Operator.
+vault:
+  store: ""
+  keys:
+    DATABASE_URL: ADMIN-DATABASE-URL
+    REDIS_URL: REDIS-URL
+    BETTER_AUTH_SECRET: BETTER-AUTH-SECRET
+    OPENAI_API_KEY: OPENAI-API-KEY
+
+# Adds a database, Redis, a stand-in for the model, sample accounts, and throwaway passwords.
+# Only for a cluster on your own computer.
+demo:
+  enabled: false
+  # Where the database scripts and the stand-in come from. The tag is v<version> if ref is empty.
+  repository: https://github.com/newking9088/risk_control_assessment_agentic_solution.git
+  ref: ""

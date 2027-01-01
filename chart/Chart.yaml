@@ -1,0 +1,5 @@
+apiVersion: v2
+name: risk-platform
+description: The pages, the backend, and the sign-in service of the risk assessment platform
+type: application
+version: 0.1.0

@@ -1,0 +1,44 @@
+# The web server in the frontend image looks for these services by name, so the names are fixed.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  labels: {{- include "labels" (dict "name" "auth-service" "root" .) | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas.auth }}
+  selector:
+    matchLabels: {{- include "labels" (dict "name" "auth-service" "root" .) | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "labels" (dict "name" "auth-service" "root" .) | nindent 8 }}
+    spec:
+      {{- include "pod.security" dict | nindent 6 }}
+      containers:
+        - name: auth-service
+          image: {{ .Values.registry }}-auth-service:{{ .Values.version }}
+          {{- include "container.security" . | nindent 10 }}
+          ports:
+            - containerPort: 3001
+          env: {{- include "auth.env" . | nindent 12 }}
+          startupProbe:
+            httpGet: { path: /health, port: 3001 }
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /health, port: 3001 }
+          livenessProbe:
+            httpGet: { path: /health, port: 3001 }
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  labels: {{- include "labels" (dict "name" "auth-service" "root" .) | nindent 4 }}
+spec:
+  selector: {{- include "labels" (dict "name" "auth-service" "root" .) | nindent 4 }}
+  ports:
+    - port: 3001

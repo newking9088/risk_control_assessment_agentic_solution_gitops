@@ -1,0 +1,7 @@
+version: 0.1.0
+url: https://risk-dev.example.com
+ingress:
+  tlsSecret: risk-tls
+vault:
+  store: risk-dev
+logLevel: DEBUG

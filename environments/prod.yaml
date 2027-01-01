@@ -1,0 +1,11 @@
+version: 0.1.0
+url: https://risk.example.com
+ingress:
+  tlsSecret: risk-tls
+vault:
+  store: risk-prod
+replicas:
+  frontend: 2
+  auth: 2
+files:
+  size: 100Gi

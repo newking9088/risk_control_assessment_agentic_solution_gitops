@@ -1,0 +1,129 @@
+{{- if .Values.demo.enabled }}
+{{- $ref := .Values.demo.ref | default (printf "v%s" .Values.version) }}
+# These passwords protect nothing outside the demo cluster.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Values.secretName }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+stringData:
+  DATABASE_URL: postgresql://adminuser:demo_only@db:5432/appdb
+  REDIS_URL: redis://redis:6379/0
+  BETTER_AUTH_SECRET: demo-only-secret-for-this-computer
+  OPENAI_API_KEY: no-key-needed
+{{- range $name, $it := dict
+  "db" (dict "image" "pgvector/pgvector:pg16" "port" 5432 "user" 999)
+  "redis" (dict "image" "redis:7-alpine" "port" 6379 "user" 999)
+  "model" (dict "image" "python:3.13-slim" "port" 8080 "user" 10001) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "labels" (dict "name" $name "root" $) | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {{- include "labels" (dict "name" $name "root" $) | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "labels" (dict "name" $name "root" $) | nindent 8 }}
+    spec:
+      {{- include "pod.security" (dict "user" $it.user) | nindent 6 }}
+      {{- if ne $name "redis" }}
+      initContainers:
+        # The application's repository holds the database scripts and the stand-in for the model.
+        - name: source
+          image: alpine/git:v2.56.1
+          args: [clone, --quiet, --depth=1, --branch, {{ $ref | quote }}, {{ $.Values.demo.repository | quote }}, /work/source]
+          env:
+            - { name: HOME, value: /work }
+          {{- include "container.security" $ | nindent 10 }}
+          volumeMounts:
+            - { name: work, mountPath: /work }
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ $it.image }}
+          {{- include "container.security" $ | nindent 10 }}
+          ports:
+            - containerPort: {{ $it.port }}
+          readinessProbe:
+            {{- if eq $name "db" }}
+            # The scripts run on a temporary server that has no network address.
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, adminuser, -d, appdb] }
+            {{- else }}
+            tcpSocket: { port: {{ $it.port }} }
+            {{- end }}
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 512Mi }
+          {{- if eq $name "db" }}
+          env:
+            - { name: POSTGRES_DB, value: appdb }
+            - { name: POSTGRES_USER, value: adminuser }
+            - { name: POSTGRES_PASSWORD, value: demo_only }
+            - { name: PGDATA, value: /work/data }
+          {{- else if eq $name "redis" }}
+          args: [redis-server, --save, "", --dir, /work]
+          {{- else }}
+          command: [python, /work/source/demo/model.py]
+          {{- end }}
+          volumeMounts:
+            - { name: work, mountPath: /work }
+            {{- if eq $name "db" }}
+            - { name: work, mountPath: /docker-entrypoint-initdb.d, subPath: source/db_provisioning/db/init }
+            - { name: run, mountPath: /var/run/postgresql }
+            {{- end }}
+      volumes:
+        - name: work
+          emptyDir: {}
+        {{- if eq $name "db" }}
+        - name: run
+          emptyDir: {}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector: {{- include "labels" (dict "name" $name "root" $) | nindent 4 }}
+  ports:
+    - port: {{ $it.port }}
+{{- end }}
+---
+# Adds the sample accounts after everything else is ready.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: accounts
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 5
+  template:
+    metadata:
+      labels: {{- include "labels" (dict "name" "accounts" "root" .) | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- include "pod.security" dict | nindent 6 }}
+      containers:
+        - name: accounts
+          image: {{ .Values.registry }}-auth-service:{{ .Values.version }}
+          command: [node, dist/seed.js]
+          {{- include "container.security" . | nindent 10 }}
+          env: {{- include "auth.env" . | nindent 12 }}
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+{{- end }}

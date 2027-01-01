@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels: {{- include "labels" (dict "name" "backend" "root" .) | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # only one pod can use the files at a time
+  selector:
+    matchLabels: {{- include "labels" (dict "name" "backend" "root" .) | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "labels" (dict "name" "backend" "root" .) | nindent 8 }}
+    spec:
+      {{- include "pod.security" dict | nindent 6 }}
+      containers:
+        - name: backend
+          image: {{ .Values.registry }}-backend:{{ .Values.version }}
+          {{- include "container.security" . | nindent 10 }}
+          ports:
+            - containerPort: 8000
+          env:
+            - name: AUTH_SERVICE_URL
+              value: http://auth-service:3001
+            - name: OPENAI_API_URL
+              value: {{ .Values.model.url | quote }}
+            - name: OPENAI_MODEL
+              value: {{ .Values.model.name | quote }}
+            - name: ORG_INDUSTRY
+              value: {{ .Values.industry | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: DEMO_MODE
+              value: {{ .Values.demo.enabled | quote }}
+            - name: ENABLE_DOCS
+              value: {{ .Values.demo.enabled | quote }}
+            - name: WEB_CONCURRENCY
+              value: {{ .Values.demo.enabled | ternary "1" "4" | quote }}
+            {{- range list "DATABASE_URL" "REDIS_URL" "OPENAI_API_KEY" }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef: { name: {{ $.Values.secretName }}, key: {{ . }} }
+            {{- end }}
+          startupProbe:
+            httpGet: { path: /api/health, port: 8000 }
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /api/health, port: 8000 }
+          livenessProbe:
+            httpGet: { path: /api/health, port: 8000 }
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - { name: files, mountPath: /files }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: files
+          {{- if .Values.demo.enabled }}
+          emptyDir: {}
+          {{- else }}
+          persistentVolumeClaim: { claimName: files }
+          {{- end }}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  labels: {{- include "labels" (dict "name" "backend" "root" .) | nindent 4 }}
+spec:
+  selector: {{- include "labels" (dict "name" "backend" "root" .) | nindent 4 }}
+  ports:
+    - port: 8000
+{{- if not .Values.demo.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: files
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false # never remove people's files
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.files.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.files.size }}
+{{- end }}

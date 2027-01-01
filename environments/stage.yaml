@@ -1,0 +1,9 @@
+version: 0.1.0
+url: https://risk-stage.example.com
+ingress:
+  tlsSecret: risk-tls
+vault:
+  store: risk-stage
+replicas:
+  frontend: 2
+  auth: 2

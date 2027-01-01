@@ -1,0 +1,11 @@
+# A cluster on your own computer. Start it with: uv run demo.py
+version: 0.1.0
+url: http://localhost:3200
+ingress:
+  className: traefik # k3s comes with it
+model:
+  url: http://model:8080/v1
+  name: demo-rules
+industry: e-commerce
+demo:
+  enabled: true
