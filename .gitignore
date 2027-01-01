@@ -4,3 +4,10 @@ config.yaml.local
 .idea/
 .vscode/
 *.swp
+__pycache__/
+
+# Local assistant files
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.mcp.json
