@@ -2,7 +2,15 @@
 
 Declarative Kubernetes deployment configuration for the AI-Driven Risk & Control Assessment (RCA) platform. Manages three services (FastAPI backend, Better Auth, React frontend) across four environments using ArgoCD + Helm. Secrets sourced from Azure Key Vault via the AKV-to-Kubernetes operator.
 
-**App repo:** link to your application repository here (set `GITHUB_ORG` / `GITHUB_REPO` in `config.yaml`)
+## Where things live
+
+| Repository | Holds |
+|---|---|
+| [Application](https://github.com/newking9088/risk_control_assessment_agentic_solution) | The pages, the backend, the sign-in service, and the demo. Its releases publish the container images |
+| [Infrastructure](https://github.com/newking9088/risk_control_assessment_agentic_solution_iac) | Terraform for the Azure services that the application uses |
+| This repository | Helm charts and the Argo CD settings that deploy the application to a cluster |
+
+Set `GITHUB_ORG` and `GITHUB_REPO` in `config.yaml` to your copy of this repository.
 
 ---
 
