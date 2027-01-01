@@ -9,7 +9,7 @@ What should run on Kubernetes for the [risk and control assessment platform](htt
 
 ## Run it
 
-You need [Docker](https://docs.docker.com/get-started/get-docker/) with 3 GB of free memory, and [uv](https://docs.astral.sh/uv/getting-started/installation/). You do not need a cluster, a cloud account, or a registry sign-in.
+You need [Docker](https://docs.docker.com/get-started/get-docker/) with 4 GB of memory, and [uv](https://docs.astral.sh/uv/getting-started/installation/). You do not need a cluster, a cloud account, or a registry sign-in.
 
 ```bash
 git clone https://github.com/newking9088/risk_control_assessment_agentic_solution_gitops.git
@@ -17,7 +17,7 @@ cd risk_control_assessment_agentic_solution_gitops
 uv run demo.py
 ```
 
-This starts a small Kubernetes cluster in one container and installs Argo CD in it. Argo CD then deploys the platform from this repository on GitHub, with the images that the application publishes. Open http://localhost:3200 and sign in as `analyst@example.com` with `Analyst1234!`.
+It takes about 5 minutes the first time, and longer if the computer is short of memory. It starts a small Kubernetes cluster in one container and installs Argo CD in it. Argo CD then deploys the platform from this repository on GitHub, with the images that the application publishes. Open http://localhost:3200 and sign in as `analyst@example.com` with `Analyst1234!`.
 
 | Command | What it does |
 |---|---|

@@ -21,8 +21,10 @@ spec:
             - containerPort: 80
           readinessProbe:
             httpGet: { path: /, port: 80 }
+            timeoutSeconds: 5
           livenessProbe:
             httpGet: { path: /, port: 80 }
+            timeoutSeconds: 5
             periodSeconds: 30
           resources:
             requests: { cpu: 20m, memory: 32Mi }

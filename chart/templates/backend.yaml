@@ -44,14 +44,16 @@ spec:
             {{- end }}
           startupProbe:
             httpGet: { path: /api/health, port: 8000 }
+            timeoutSeconds: 5
             periodSeconds: 3
             failureThreshold: 60
           readinessProbe:
             httpGet: { path: /api/health, port: 8000 }
+            timeoutSeconds: 5
           livenessProbe:
             httpGet: { path: /api/health, port: 8000 }
-            periodSeconds: 30
             timeoutSeconds: 5
+            periodSeconds: 30
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 1Gi }

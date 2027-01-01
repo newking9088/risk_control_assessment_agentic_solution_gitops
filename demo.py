@@ -10,7 +10,7 @@
     uv run demo.py --set KEY=VALUE    change a setting of the chart, such as version=0.1.0
     uv run demo.py --stop             delete the cluster
 
-It needs Docker with 3 GB of free memory. The cluster is one container, and nothing else
+It needs Docker with 4 GB of memory, most of it free. The cluster is one container, and nothing else
 on the computer changes.
 """
 
@@ -50,7 +50,7 @@ def wait(what: str, ready, minutes: int = 10) -> None:
     print(f"  {what}", end="", flush=True)
     start = time.monotonic()
     while not ready():
-        if run("docker", "inspect", CLUSTER, "--format", "{{.State.Running}}") != "true":
+        if run("docker", "inspect", CLUSTER, "--format", "{{.State.Status}}") == "exited":
             sys.exit(f" FAILED\nThe cluster stopped. See: docker logs {CLUSTER}")
         if time.monotonic() - start > minutes * 60:
             print(" FAILED")
@@ -70,7 +70,7 @@ def start_cluster() -> None:
         image = re.search(r"^FROM (\S+) AS k3s$", pins, re.MULTILINE)[1]
         # A node in a container needs --privileged to start containers of its own.
         run(
-            "docker", "run", "--detach", "--privileged", "--name", CLUSTER,
+            "docker", "run", "--detach", "--privileged", "--restart=on-failure", "--name", CLUSTER,
             "--publish", "127.0.0.1:3200:80", image,
             "server", "--disable=metrics-server",
         )  # fmt: skip
@@ -122,7 +122,12 @@ def deploy(revision: str, settings: list[str]) -> None:
 
 def status() -> str:
     fields = "{.status.sync.status} {.status.health.status} {.status.operationState.phase}"
-    return kubectl("get", "application", "risk-demo", "-n", "argocd", "-o", f"jsonpath={fields}", fail=False)
+    command = ("application", "risk-demo", "-n", "argocd")
+    found = kubectl("get", *command, "-o", f"jsonpath={fields}", fail=False)
+    if found.startswith("Unknown"):
+        # On a busy computer the first comparison can time out. The next one is minutes away.
+        kubectl("annotate", *command, "argocd.argoproj.io/refresh=hard", "--overwrite", fail=False)
+    return found
 
 
 def sign_in() -> httpx.Client | None:
