@@ -34,24 +34,38 @@ ARGO_CD = "https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/c
 ANALYST = {"email": "analyst@example.com", "password": "Analyst1234!"}
 
 
-def run(*command: str, text: str | None = None, fail: bool = True) -> str:
-    done = subprocess.run(
-        command, input=text, capture_output=True, text=True, encoding="utf-8", check=False
-    )
+def run(
+    *command: str, text: str | None = None, fail: bool = True, seconds: int | None = None
+) -> str:
+    """Run a command and return its output. With fail=False, a failure returns what there is."""
+    try:
+        done = subprocess.run(
+            command,
+            input=text,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+            timeout=seconds,
+        )
+    except subprocess.TimeoutExpired:
+        if fail:
+            sys.exit(f"{' '.join(command)}\nNo answer after {seconds} seconds.")
+        return ""
     if fail and done.returncode:
         sys.exit(f"{' '.join(command)}\n{done.stderr.strip()}")
     return done.stdout.strip()
 
 
 def kubectl(*args: str, text: str | None = None, fail: bool = True) -> str:
-    return run("docker", "exec", "-i", CLUSTER, "kubectl", *args, text=text, fail=fail)
+    return run("docker", "exec", "-i", CLUSTER, "kubectl", *args, text=text, fail=fail, seconds=120)
 
 
 def wait(what: str, ready, minutes: int = 10) -> None:
     print(f"  {what}", end="", flush=True)
     start = time.monotonic()
     while not ready():
-        if run("docker", "inspect", CLUSTER, "--format", "{{.State.Status}}") == "exited":
+        if run("docker", "inspect", CLUSTER, "--format", "{{.State.Status}}", fail=False, seconds=60) == "exited":
             sys.exit(f" FAILED\nThe cluster stopped. See: docker logs {CLUSTER}")
         if time.monotonic() - start > minutes * 60:
             print(" FAILED")
