@@ -6,7 +6,7 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). See [Releasing
 
 ## [0.1.0] - 2027-01-01
 
-The first release. It deploys version 0.1.0 of the application.
+The first release. It deploys version 0.1.1 of the application.
 
 ### Added
 - `uv run demo.py` starts a cluster in Docker, and Argo CD deploys the platform to it
