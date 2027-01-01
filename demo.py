@@ -154,17 +154,26 @@ def sign_in() -> httpx.Client | None:
         return None
 
 
+def from_another_namespace(*services: str) -> list[str]:
+    """Say for each service whether a pod in the default namespace can reach it."""
+    script = "; ".join(
+        f"wget -qO /dev/null -T 5 http://{name}.risk-demo:{port}/api/health && echo open || echo closed"
+        for name, port in (service.split(":") for service in services)
+    )
+    pod = ("outside", "-n", "default")
+    kubectl("delete", "pod", *pod, "--ignore-not-found")
+    kubectl("run", *pod, "--image=alpine/git:v2.56.1", "--restart=Never", "--command", "--", "sh", "-c", script)
+    phase = ("get", "pod", *pod, "-o", "jsonpath={.status.phase}")
+    wait("Trying to get in from outside", lambda: kubectl(*phase, fail=False) == "Succeeded", 3)
+    answers = kubectl("logs", *pod).split("\n")
+    return [line for line in answers if line in ("open", "closed")]
+
+
 def check() -> None:
     http = sign_in()
     made = http.post("/api/v1/assessments", json={"title": "Deployment check"})
     found = http.get("/api/v1/assessments").json()
-    outside = kubectl(
-        "run", "outside", "-n", "default", "--image=alpine/git:v2.56.1", "--restart=Never", "--rm", "-i",
-        "--command", "--", "sh", "-c",
-        "for p in frontend:80 backend:8000; do"
-        " wget -qO /dev/null -T 5 http://${p%:*}.risk-demo:${p#*:}/api/health && echo open || echo closed; done",
-        fail=False,
-    )  # fmt: skip
+    outside = from_another_namespace("frontend:80", "backend:8000")
     kubectl("scale", "deployment/frontend", "-n", "risk-demo", "--replicas=0")
     wait(
         "Undoing a change that is not in Git",
@@ -176,8 +185,9 @@ def check() -> None:
         "a new assessment is saved in the database": made.is_success
         and any(a["title"] == "Deployment check" for a in found),
         "a request without a sign-in is refused": httpx.get(f"{URL}/api/v1/assessments").status_code == 401,
-        "other namespaces reach the web server and not the backend": outside.split()[:2] == ["open", "closed"],
+        "other namespaces reach the web server and not the backend": outside == ["open", "closed"],
     }
+    print(f"  From outside: web server {outside[0]}, backend {outside[1]}")
     for name, passed in results.items():
         print(f"  {'ok  ' if passed else 'FAIL'}  {name}")
     if not all(results.values()):
