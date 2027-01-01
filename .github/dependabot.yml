@@ -16,3 +16,7 @@ updates:
     groups:
       scanners:
         patterns: ["*"]
+    ignore:
+      # Kubernetes 1.35 and later refuse to start on Docker installations with cgroup v1.
+      - dependency-name: rancher/k3s
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
